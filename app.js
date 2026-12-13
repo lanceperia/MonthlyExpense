@@ -47,6 +47,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 
 // Auth
 auth.onAuthStateChanged(user => {
+    clearArchiveView();
     if (user) {
         currentUser = user;
         document.getElementById('login-screen').classList.add('hidden');
@@ -373,12 +374,12 @@ function buildPurchaseDate(dayOfMonth, refDate) {
 }
 
 // SOA Logic: determine billing month for a purchase
-function getBillingMonth(purchaseDate, bankName) {
+function getBillingMonth(purchaseDate, bankName, billingBanks = banks) {
     const date = new Date(purchaseDate + 'T12:00:00');
     const day = date.getDate();
     const month = date.getMonth();
     const year = date.getFullYear();
-    const bank = banks.find(b => b.name === bankName);
+    const bank = billingBanks.find(b => b.name === bankName);
     const soaDate = bank ? bank.soaDate : 0;
 
     if (!soaDate) return { month, year };

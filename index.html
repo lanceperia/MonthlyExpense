@@ -154,6 +154,21 @@
             </div>
             <p class="text-xs text-gray-400 mb-6">Reports use billing years and exclude card repayments (Payment). All amounts are in PHP.</p>
 
+            <details class="bg-dark-700 rounded-xl p-5 mb-4" ontoggle="if (this.open) listArchives()">
+                <summary class="cursor-pointer font-semibold">Archived reports</summary>
+                <div class="flex flex-wrap items-center gap-3 my-4">
+                    <label>Upload annual report <input id="archive-file" type="file" accept=".csv,text/csv" onchange="previewArchive(this)" class="block text-sm mt-1"></label>
+                    <button id="archive-save" hidden type="button" onclick="saveArchive()" class="bg-accent text-white rounded-lg px-4 py-2">Save archive</button>
+                </div>
+                <p id="archive-status" role="status"></p>
+                <div id="archive-list" class="flex flex-wrap gap-3 my-3"></div>
+                <div id="archive-report" class="overflow-x-auto"></div>
+            </details>
+            <details class="bg-dark-700 rounded-xl p-5 mb-6" ontoggle="if (this.open) previewReset()">
+                <summary class="cursor-pointer font-semibold">Deletion preview</summary>
+                <p id="reset-preview" role="status" class="whitespace-pre-line mt-3"></p>
+            </details>
+
             <!-- Pie Chart -->
             <div class="bg-dark-700 rounded-xl p-6 mb-6">
                 <h3 class="text-lg font-semibold mb-4">Spending by Category</h3>
@@ -521,6 +536,7 @@
         </div>
     </div>
 
+    <script src="archives.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

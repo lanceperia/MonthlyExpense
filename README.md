@@ -54,6 +54,10 @@ Switch to the **Summary** tab to see yearly totals broken down by category (pie 
 
 Click **Download CSV** to download `expense-report-YYYY.csv` for the selected year. The report includes the annual total, all 12 monthly totals, totals by bank and category, and individual transactions. It follows SOA billing years (so a late-December card purchase may appear in the following year's report) and excludes **Payment** card repayments, matching the Summary view. All amounts are in PHP. Years without expenses produce a report with zero totals and no transactions. The CSV opens in Excel or other spreadsheet apps.
 
+Under **Summary → Archived reports**, upload an annual CSV exported by the tracker (up to 1 MB). Review the year, total, and transactions, then choose **Save archive**. Saved snapshots use the original billing periods and are available under your Google account. Saving a different CSV for an archived year prompts for replacement. Archives live in `users/{uid}/annualReports/{year}` and require owner read/write permission in Firestore.
+
+Open **Summary → Deletion preview** to review the current purchase counts by billing year, including card repayments, optional bank statement records, and the records kept in a reset. Opening the preview only reads data.
+
 ### Settings
 
 Click the gear icon to access settings:
