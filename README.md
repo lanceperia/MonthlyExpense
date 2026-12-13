@@ -4,7 +4,7 @@ A personal expense tracking web app built with vanilla JavaScript and Firebase. 
 
 ## Features
 
-- **Google Sign-In** — one configured admin manages the tracker. Invited Google accounts can view published monthly and annual spending totals.
+- **Google Sign-In** — one configured admin manages the tracker. Invited Google accounts can browse the full tracker in read-only mode.
 - **SOA Billing Cycles** — purchases are attributed to billing months based on each bank's Statement of Account (SOA) date, mimicking credit card billing
 - **Monthly View** — grouped by bank and category, sortable columns, expandable rows for multiple transactions
 - **Bank Summary** — per-month overview of each bank's total, actual SOA amount, and paid status with sortable columns
@@ -18,9 +18,9 @@ A personal expense tracking web app built with vanilla JavaScript and Firebase. 
 2. Review **Firestore Database → Rules**. The included `firestore.rules` covers the expense tracker. If this database serves other apps, merge their collection-specific rules and remove overlapping grants on tracker paths. Firebase combines matching allow rules. A broad existing grant can override invite restrictions.
 3. Publish the reviewed rules from the Rules tab. The tracker rules protect the admin configuration from client writes. Then use **Firestore Database → Data** to create collection `expenseSharing`, document `config`, and string field `ownerUid` with your UID. Check an existing config before editing it.
 4. Serve the updated static files through your existing host and open the tracker with your Google account. Your existing records are loaded from their original location.
-5. Open **Settings → Features → Share expense summaries**. Enter the viewer’s Google email, select **Grant access**, and send them the regular hosted tracker link. Granting access publishes the current totals. Select **Refresh shared totals** to publish subsequent edits. **Revoke** removes the viewer’s access.
+5. Open **Settings → Features → Share tracker**. Enter the viewer’s Google email, select **Grant access**, and send them the regular hosted tracker link. **Revoke** removes the viewer’s access.
 
-Viewers see twelve monthly totals per billing year and an annual total, calculated from live recorded purchases with the bank’s SOA cutoff. Shared totals exclude card repayments, reservations and archived imports. Private records, transaction descriptions, archive files, loan details and settings are accessible only to the admin. The invitation list is admin-only and each signed-in Google account can check its own invitation.
+Invited viewers use the same Monthly, Summary, Recurring and Loans views as the admin, including household commitments, overspending, recorded purchases, statements and saved archives. Refreshing loads the latest records. Only the admin can change records, settings and invitations or generate recurring purchases.
 
 ## Usage
 
