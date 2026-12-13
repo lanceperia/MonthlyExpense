@@ -46,19 +46,7 @@ const DEFAULT_BANKS = [
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 // Auth
-auth.onAuthStateChanged(user => {
-    clearArchiveView();
-    if (user) {
-        currentUser = user;
-        document.getElementById('login-screen').classList.add('hidden');
-        document.getElementById('app').classList.remove('hidden');
-        loadData();
-    } else {
-        currentUser = null;
-        document.getElementById('login-screen').classList.remove('hidden');
-        document.getElementById('app').classList.add('hidden');
-    }
-});
+auth.onAuthStateChanged(user => routeAccount(user));
 
 function signIn() {
     const provider = new firebase.auth.GoogleAuthProvider();
