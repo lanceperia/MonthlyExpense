@@ -41,6 +41,15 @@
         </div>
     </div>
 
+    <main id="shared-access" class="hidden max-w-xl mx-auto p-6">
+        <div class="flex justify-between items-center mb-3">
+            <h1 class="text-xl font-semibold text-accent">Expense summaries</h1>
+            <button type="button" onclick="signOut()">Sign out</button>
+        </div>
+        <p id="access-message" class="text-sm text-gray-400" role="status"></p>
+        <div id="shared-totals" class="mt-4"></div>
+    </main>
+
     <!-- Main App -->
     <div id="app" class="hidden">
         <!-- Header -->
@@ -320,6 +329,18 @@
             <div class="overflow-y-auto flex-1 px-6 py-5">
                 <!-- Features Tab -->
                 <div id="stab-content-features">
+                    <details class="mb-5" ontoggle="if (this.open) manageSharing(listInvites)">
+                        <summary class="cursor-pointer font-semibold">Share expense summaries</summary>
+                        <p class="text-sm text-gray-400 my-2">Invite a Google account to see monthly and annual totals. Refresh the shared totals after editing expenses.</p>
+                        <label class="block text-sm" for="invite-email">Viewer’s Google email</label>
+                        <input id="invite-email" type="email" required class="bg-dark-800 rounded px-2 py-1 w-full my-2">
+                        <div class="flex flex-wrap gap-3 text-sm">
+                            <button type="button" onclick="manageSharing(inviteViewer)" class="text-accent">Grant access</button>
+                            <button type="button" onclick="manageSharing(async () => { await publishSharedTotals(); document.getElementById('sharing-status').textContent = 'Shared totals refreshed.'; })">Refresh shared totals</button>
+                        </div>
+                        <p id="sharing-status" role="status" class="text-sm mt-2"></p>
+                        <div id="invite-list" class="text-sm"></div>
+                    </details>
                     <div class="space-y-3">
                         <div class="flex items-center gap-2">
                             <input type="checkbox" id="settings-recurring-enabled" class="w-4 h-4 rounded border-gray-600 bg-dark-800 text-accent focus:ring-accent">
@@ -537,6 +558,7 @@
     </div>
 
     <script src="archives.js"></script>
+    <script src="sharing.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

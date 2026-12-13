@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true;
+    }
+    function ownerUid() {
+      return get(/databases/$(database)/documents/expenseSharing/config).data.ownerUid;
+    }
+    function owner(uid) {
+      return googleUser() && uid == request.auth.uid && uid == ownerUid();
+    }
+    function invited(uid) {
+      return googleUser() && uid == ownerUid()
+        && exists(/databases/$(database)/documents/expenseSharing/config/owners/$(uid)/invites/$(request.auth.token.email.lower()));
+    }
+    match /expenseSharing/config {
+      allow get: if googleUser();
+      match /owners/{uid}/invites/{email} {
+        allow get: if owner(uid) || (googleUser() && uid == ownerUid() && email == request.auth.token.email.lower());
+        allow list, delete: if owner(uid);
+        allow create, update: if owner(uid) && request.resource.data.keys().hasOnly(['viewer'])
+          && request.resource.data.viewer == true;
+      }
+      match /owners/{uid}/summaries/current {
+        allow get: if owner(uid) || invited(uid);
+        allow write: if owner(uid);
+      }
+    }
+    match /users/{uid} {
+      allow read, write: if owner(uid);
+      match /{collection}/{doc} {
+        allow read, write: if owner(uid) && collection in ['categories','banks','purchases','bankMonthly','recurring','recurringLog','loans','loanPayments','annualReports'];
+      }
+    }
+  }
+}
