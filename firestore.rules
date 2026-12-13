@@ -30,9 +30,14 @@ service cloud.firestore {
       }
     }
     match /users/{uid} {
+      allow get: if invited(uid);
       allow read, write: if owner(uid);
       match /{collection}/{doc} {
-        allow read, write: if owner(uid) && collection in ['categories','banks','purchases','bankMonthly','recurring','recurringLog','loans','loanPayments','annualReports'];
+        function trackerCollection() {
+          return collection in ['categories','banks','purchases','bankMonthly','recurring','recurringLog','loans','loanPayments','annualReports'];
+        }
+        allow read: if trackerCollection() && (owner(uid) || invited(uid));
+        allow write: if trackerCollection() && owner(uid);
       }
     }
   }

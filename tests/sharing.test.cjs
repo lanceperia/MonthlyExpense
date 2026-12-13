@@ -4,23 +4,27 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-test('published summaries contain billing totals only', () => {
+test('viewer loads owner settings and records without generating defaults or recurring purchases', async () => {
+    const snapshot = { empty: true, docs: [], exists: true, data: () => ({ settings: { recurringEnabled: true, defaultBudget: 20000 } }) };
+    const query = { get: async () => snapshot, orderBy() { return this; } };
+    const firestore = { collection: () => ({ doc(uid) {
+        assert.equal(uid, 'admin');
+        return { get: query.get, collection: () => query };
+    } }) };
     const context = vm.createContext({
-        firebase: { initializeApp() {}, auth: () => ({ onAuthStateChanged() {} }), firestore: () => ({}) },
+        firebase: { initializeApp() {}, auth: () => ({ onAuthStateChanged() {} }), firestore: () => firestore },
         document: { querySelectorAll: () => [] }
     });
     for (const file of ['sharing.js', 'app.js']) {
         vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
     }
-    const years = context.aggregateSummaries([
-        { date: '2026-12-15', bank: 'BPI', amount: 12.34, category: 'Others', othersText: 'Private' },
-        { date: '2026-12-14', bank: 'BPI', amount: -2.22 },
-        { date: '2026-12-14', bank: 'BPI', amount: 100, category: 'Payment' }
-    ], [{ name: 'BPI', soaDate: 15 }]);
-    assert.deepEqual(JSON.parse(JSON.stringify(years)), [
-        { year: 2027, months: [1234, ...Array(11).fill(0)], total: 1234 },
-        { year: 2026, months: [...Array(11).fill(0), -222], total: -222 }
-    ]);
+    await vm.runInContext(`
+        currentUser = { uid: 'viewer' }; sharingOwner = 'admin'; viewerMode = true;
+        updateRecurringTabVisibility = updateLoansTabVisibility = renderMonthly = () => {};
+        generateRecurringPurchases = () => { throw Error('Viewer triggered generation'); };
+        loadData();
+    `, context);
+    assert.equal(vm.runInContext('settings.defaultBudget', context), 20000);
 });
 
 // This integration test only targets a loopback emulator with a demo project.
@@ -59,12 +63,20 @@ test('Firestore enforces owner, viewer, uninvited and revoked access', {
     for (const collection of ['purchases','banks','categories','loans','loanPayments','annualReports','bankMonthly','recurring','recurringLog']) {
         const doc = 'users/admin/' + collection + '/sample';
         await access(owner, 'PATCH', doc, {});
-        await access(viewer, 'GET', doc, undefined, 403);
+        await access(viewer, 'GET', doc);
+        await access(viewer, 'GET', 'users/admin/' + collection);
+        await access(viewer, 'DELETE', doc, undefined, 403);
         await access(viewer, 'PATCH', doc, {}, 403);
     }
+    await access(owner, 'PATCH', 'users/admin', {});
+    await access(viewer, 'GET', 'users/admin');
+    await access(viewer, 'PATCH', 'users/admin', {}, 403);
+    await access(viewer, 'GET', 'users/other/purchases/item', undefined, 403);
     for (const token of [identity('outside'), identity('viewer', 'password'), identity('viewer', 'google.com', false), null]) {
+        await access(token, 'GET', 'users/admin/purchases/sample', undefined, 403);
         await access(token, 'GET', summary, undefined, 403);
     }
     await access(owner, 'DELETE', invite);
+    await access(viewer, 'GET', 'users/admin/purchases/sample', undefined, 403);
     await access(viewer, 'GET', summary, undefined, 403);
 });

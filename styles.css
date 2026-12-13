@@ -73,3 +73,6 @@ td { font-variant-numeric: tabular-nums; }
 #modal-settings .overflow-y-auto::-webkit-scrollbar-thumb:hover {
     background: #4b5563;
 }
+
+.viewer-label, .read-only [data-admin-only] { display: none !important; }
+.read-only .viewer-label { display: inline !important; font-size: .75rem; }

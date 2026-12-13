@@ -14,6 +14,7 @@ const auth = firebase.auth();
 const db = firebase.firestore();
 
 let currentUser = null;
+let viewerMode = false;
 let currentMonth = new Date().getMonth();
 let currentYear = new Date().getFullYear();
 let purchases = [];
@@ -58,15 +59,19 @@ function signOut() {
 }
 
 // Firestore helpers
+function trackerDocument() {
+    return db.collection('users').doc(viewerMode ? sharingOwner : currentUser.uid);
+}
+
 function userDoc(collection) {
-    return db.collection('users').doc(currentUser.uid).collection(collection);
+    return trackerDocument().collection(collection);
 }
 
 async function loadData() {
     await Promise.all([loadCategories(), loadBanks(), loadSettings(), loadPurchases(), loadRecurring(), loadRecurringLog(), loadBankMonthly(), loadLoans(), loadLoanPayments()]);
     updateRecurringTabVisibility();
     updateLoansTabVisibility();
-    if (settings.recurringEnabled) {
+    if (!viewerMode && settings.recurringEnabled) {
         await generateRecurringPurchases();
     }
     // Check if all banks are paid for current month — if so, advance to next month
@@ -95,7 +100,7 @@ function autoAdvanceIfAllPaid() {
 
 async function loadCategories() {
     const snap = await userDoc('categories').orderBy('name').get();
-    if (snap.empty) {
+    if (snap.empty && !viewerMode) {
         for (const cat of DEFAULT_CATEGORIES) {
             await userDoc('categories').add({ name: cat });
         }
@@ -113,7 +118,7 @@ async function loadCategories() {
 
 async function loadBanks() {
     const snap = await userDoc('banks').orderBy('name').get();
-    if (snap.empty) {
+    if (snap.empty && !viewerMode) {
         for (const bank of DEFAULT_BANKS) {
             await userDoc('banks').add(bank);
         }
@@ -124,7 +129,7 @@ async function loadBanks() {
 }
 
 async function loadSettings() {
-    const doc = await db.collection('users').doc(currentUser.uid).get();
+    const doc = await trackerDocument().get();
     if (doc.exists && doc.data().settings) {
         settings = doc.data().settings;
     }
@@ -250,7 +255,7 @@ function renderBankSummary(monthPurchases) {
 
         return `<tr class="border-b border-gray-700/30 whitespace-nowrap">
             <td class="px-4 py-3 w-10">
-                <button onclick="openSoaModal('${bank.name}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
+                <button data-admin-only onclick="openSoaModal('${bank.name}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
             </td>
             <td class="px-4 py-3 text-sm font-medium">${bank.name}</td>
             <td class="px-4 py-3 text-sm font-semibold">₱${formatNumber(total)}</td>
@@ -436,6 +441,7 @@ function getMonthlyCommitment(otherPurchases, household) {
 }
 
 function householdActions(item) {
+    if (viewerMode) return document.createDocumentFragment();
     const edit = document.createElement('button');
     edit.type = 'button';
     edit.className = 'text-accent hover:text-accent-light p-1';
@@ -608,8 +614,8 @@ function renderMonthly() {
             <td class="px-4 py-3 w-10">
                 ${!hasMultiple ? `
                     <div class="flex items-center gap-1">
-                        <button onclick="event.stopPropagation(); editPurchase('${group.items[0].id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
-                        <button onclick="event.stopPropagation(); deletePurchase('${group.items[0].id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
+                        <button data-admin-only onclick="event.stopPropagation(); editPurchase('${group.items[0].id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
+                        <button data-admin-only onclick="event.stopPropagation(); deletePurchase('${group.items[0].id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
                     </div>
                 ` : `<svg class="w-4 h-4 text-gray-500 transition-transform expand-icon-${idx}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>`}
             </td>
@@ -626,8 +632,8 @@ function renderMonthly() {
                 <tr class="transaction-details details-${idx} bg-dark-800/50 border-b border-gray-700/20 text-sm">
                     <td class="px-4 py-2">
                         <div class="flex items-center gap-1">
-                            <button onclick="event.stopPropagation(); editPurchase('${item.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
-                            <button onclick="event.stopPropagation(); deletePurchase('${item.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
+                            <button data-admin-only onclick="event.stopPropagation(); editPurchase('${item.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
+                            <button data-admin-only onclick="event.stopPropagation(); deletePurchase('${item.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
                         </div>
                     </td>
                     <td class="px-4 py-2 pl-8 text-gray-400">${item.bank}</td>
@@ -1240,8 +1246,8 @@ function renderRecurring() {
         <tr class="border-b border-gray-700/30 whitespace-nowrap">
             <td class="px-4 py-3">
                 <div class="flex items-center gap-1">
-                    <button onclick="editRecurring('${t.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
-                    <button onclick="deleteRecurring('${t.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
+                    <button data-admin-only onclick="editRecurring('${t.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
+                    <button data-admin-only onclick="deleteRecurring('${t.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
                 </div>
             </td>
             <td class="px-4 py-3 text-sm font-medium">${t.bank}</td>
@@ -1250,14 +1256,14 @@ function renderRecurring() {
             <td class="px-4 py-3 text-sm">${t.dayOfMonth}</td>
             <td class="px-4 py-3 text-sm">${t.endDate || '—'}</td>
             <td class="px-4 py-3">
-                <button onclick="toggleRecurringActive('${t.id}')" class="text-sm ${t.active ? 'text-green-400' : 'text-gray-500'}">${t.active ? 'Active' : 'Paused'}</button>
+                <button ${viewerMode ? 'disabled' : ''} onclick="toggleRecurringActive('${t.id}')" class="text-sm ${t.active ? 'text-green-400' : 'text-gray-500'}">${t.active ? 'Active' : 'Paused'}</button>
             </td>
         </tr>
     `).join('');
 }
 
 // Modal helpers
-function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+function openModal(id) { if (viewerMode) return; document.getElementById(id).classList.remove('hidden'); }
 function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
 
 // Utility
@@ -1364,13 +1370,13 @@ function renderLoans() {
         const key = getLoanPaymentKey(l.id, loanMonth, loanYear);
         const paid = loanPayments[key]?.paid || false;
         const paidBtn = paid
-            ? `<button onclick="toggleLoanPaid('${l.id}')" class="px-3 py-1 rounded-lg text-xs font-medium bg-green-900/40 text-green-400 hover:bg-green-900/60 transition-colors">Paid</button>`
-            : `<button onclick="toggleLoanPaid('${l.id}')" class="px-3 py-1 rounded-lg text-xs font-medium bg-gray-700 text-gray-400 hover:bg-gray-600 transition-colors">Unpaid</button>`;
+            ? `<button ${viewerMode ? 'disabled' : ''} onclick="toggleLoanPaid('${l.id}')" class="px-3 py-1 rounded-lg text-xs font-medium bg-green-900/40 text-green-400 hover:bg-green-900/60 transition-colors">Paid</button>`
+            : `<button ${viewerMode ? 'disabled' : ''} onclick="toggleLoanPaid('${l.id}')" class="px-3 py-1 rounded-lg text-xs font-medium bg-gray-700 text-gray-400 hover:bg-gray-600 transition-colors">Unpaid</button>`;
         return `<tr class="border-b border-gray-700/30 whitespace-nowrap">
             <td class="px-4 py-3">
                 ${!paid ? `<div class="flex items-center gap-1">
-                    <button onclick="editLoan('${l.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
-                    <button onclick="deleteLoan('${l.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
+                    <button data-admin-only onclick="editLoan('${l.id}')" class="text-accent hover:text-accent-light p-1">${editIcon}</button>
+                    <button data-admin-only onclick="deleteLoan('${l.id}')" class="text-red-400 hover:text-red-300 p-1">${delIcon}</button>
                 </div>` : ''}
             </td>
             <td class="px-4 py-3 text-sm font-medium">${l.bank}</td>

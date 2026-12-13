@@ -43,11 +43,10 @@
 
     <main id="shared-access" class="hidden max-w-xl mx-auto p-6">
         <div class="flex justify-between items-center mb-3">
-            <h1 class="text-xl font-semibold text-accent">Expense summaries</h1>
+            <h1 class="text-xl font-semibold text-accent">Tracker access</h1>
             <button type="button" onclick="signOut()">Sign out</button>
         </div>
         <p id="access-message" class="text-sm text-gray-400" role="status"></p>
-        <div id="shared-totals" class="mt-4"></div>
     </main>
 
     <!-- Main App -->
@@ -55,19 +54,19 @@
         <!-- Header -->
         <header class="bg-dark-700 border-b border-gray-700/50 sticky top-0 z-30">
             <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-                <h1 class="text-xl font-bold text-accent">Expense Tracker</h1>
+                <h1 class="text-xl font-bold text-accent">Expense Tracker <small class="viewer-label">Read only</small></h1>
                 <div class="flex items-center gap-3">
-                    <button onclick="openAddPurchase()" class="hidden sm:inline-flex bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">
+                    <button data-admin-only onclick="openAddPurchase()" class="hidden sm:inline-flex bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">
                         + Add Purchase
                     </button>
-                    <button onclick="openSettings()" class="p-2 hover:bg-gray-700 rounded-lg transition-colors" title="Settings">
+                    <button data-admin-only onclick="openSettings()" class="p-2 hover:bg-gray-700 rounded-lg transition-colors" title="Settings">
                         <svg class="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.066 2.573c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.573 1.066c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.066-2.573c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     </button>
                     <button onclick="signOut()" class="text-gray-400 hover:text-gray-200 text-sm">Sign Out</button>
                 </div>
             </div>
             <div class="sm:hidden max-w-6xl mx-auto px-4 pb-3">
-                <button onclick="openAddPurchase()" class="w-full bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">
+                <button data-admin-only onclick="openAddPurchase()" class="w-full bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">
                     + Add Purchase
                 </button>
             </div>
@@ -166,14 +165,14 @@
             <details class="bg-dark-700 rounded-xl p-5 mb-4" ontoggle="if (this.open) listArchives()">
                 <summary class="cursor-pointer font-semibold">Archived reports</summary>
                 <div class="flex flex-wrap items-center gap-3 my-4">
-                    <label>Upload annual report <input id="archive-file" type="file" accept=".csv,text/csv" onchange="previewArchive(this)" class="block text-sm mt-1"></label>
-                    <button id="archive-save" hidden type="button" onclick="saveArchive()" class="bg-accent text-white rounded-lg px-4 py-2">Save archive</button>
+                    <label data-admin-only>Upload annual report <input id="archive-file" type="file" accept=".csv,text/csv" onchange="previewArchive(this)" class="block text-sm mt-1"></label>
+                    <button data-admin-only id="archive-save" hidden type="button" onclick="saveArchive()" class="bg-accent text-white rounded-lg px-4 py-2">Save archive</button>
                 </div>
                 <p id="archive-status" role="status"></p>
                 <div id="archive-list" class="flex flex-wrap gap-3 my-3"></div>
                 <div id="archive-report" class="overflow-x-auto"></div>
             </details>
-            <details class="bg-dark-700 rounded-xl p-5 mb-6" ontoggle="if (this.open) previewReset()">
+            <details data-admin-only class="bg-dark-700 rounded-xl p-5 mb-6" ontoggle="if (this.open) previewReset()">
                 <summary class="cursor-pointer font-semibold">Deletion preview</summary>
                 <p id="reset-preview" role="status" class="whitespace-pre-line mt-3"></p>
             </details>
@@ -209,7 +208,7 @@
         <div id="view-recurring" class="max-w-6xl mx-auto px-4 py-6 hidden">
             <div class="flex items-center justify-between mb-6">
                 <h2 class="text-lg font-semibold">Recurring Expenses</h2>
-                <button onclick="openAddRecurring()" class="bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">+ Add Recurring</button>
+                <button data-admin-only onclick="openAddRecurring()" class="bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">+ Add Recurring</button>
             </div>
             <div class="bg-dark-700 rounded-xl overflow-x-auto">
                 <table class="w-full min-w-[700px]">
@@ -247,7 +246,7 @@
                     </button>
                     <button onclick="goToLoanToday()" class="ml-1 px-2 py-1 text-xs text-gray-400 hover:text-gray-200 hover:bg-gray-700 rounded-lg transition-colors">Today</button>
                 </div>
-                <button onclick="openAddLoan()" class="bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">+ Add Loan</button>
+                <button data-admin-only onclick="openAddLoan()" class="bg-accent hover:bg-accent-dark text-white font-medium py-2 px-4 rounded-lg transition-colors text-sm">+ Add Loan</button>
             </div>
 
             <!-- Loans Table -->
@@ -330,13 +329,12 @@
                 <!-- Features Tab -->
                 <div id="stab-content-features">
                     <details class="mb-5" ontoggle="if (this.open) manageSharing(listInvites)">
-                        <summary class="cursor-pointer font-semibold">Share expense summaries</summary>
-                        <p class="text-sm text-gray-400 my-2">Invite a Google account to see monthly and annual totals. Refresh the shared totals after editing expenses.</p>
+                        <summary class="cursor-pointer font-semibold">Share tracker</summary>
+                        <p class="text-sm text-gray-400 my-2">Invite a Google account to view your budgets, purchases, statements, reports and loans in read-only mode.</p>
                         <label class="block text-sm" for="invite-email">Viewer’s Google email</label>
                         <input id="invite-email" type="email" required class="bg-dark-800 rounded px-2 py-1 w-full my-2">
                         <div class="flex flex-wrap gap-3 text-sm">
                             <button type="button" onclick="manageSharing(inviteViewer)" class="text-accent">Grant access</button>
-                            <button type="button" onclick="manageSharing(async () => { await publishSharedTotals(); document.getElementById('sharing-status').textContent = 'Shared totals refreshed.'; })">Refresh shared totals</button>
                         </div>
                         <p id="sharing-status" role="status" class="text-sm mt-2"></p>
                         <div id="invite-list" class="text-sm"></div>
