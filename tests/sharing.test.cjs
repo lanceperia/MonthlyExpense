@@ -27,6 +27,65 @@ test('viewer loads owner settings and records without generating defaults or rec
     assert.equal(vm.runInContext('settings.defaultBudget', context), 20000);
 });
 
+function setupTracker() {
+    const user = { uid: 'admin' };
+    const writes = [];
+    const server = { settings: { defaultBudget: 10, monthOverrides: { '2026-10': 50 } } };
+    const query = name => ({
+        orderBy() { return this; },
+        async get(options) {
+            assert.equal(options.source, 'server');
+            if (name === 'purchases') throw Error('Offline');
+            return { docs: [], empty: true, data: () => server };
+        },
+        collection: query
+    });
+    const db = {
+        collection: () => ({ doc: () => query() }),
+        batch() { writes.push('batch'); throw Error('Unexpected defaults'); },
+        runTransaction: callback => callback({
+            get: async () => ({ data: () => server }),
+            set: (ref, fields, options) => {
+                assert.equal(options.merge, true);
+                writes.push(fields);
+            }
+        })
+    };
+    const context = vm.createContext({
+        firebase: { initializeApp() {}, auth: () => ({ currentUser: user, onAuthStateChanged() {} }), firestore: () => db },
+        document: { querySelectorAll: () => [] }, alert() {}, console: { error() {} }, user
+    });
+    const run = code => vm.runInContext(code, context);
+    run(fs.readFileSync(path.join(__dirname, '../app.js'), 'utf8'));
+    run('currentUser = user');
+    return { run, writes, server };
+}
+
+test('failed tracker load blocks default creation and settings writes', async () => {
+    const { run, writes } = setupTracker();
+    await assert.rejects(run('loadData()'), /Offline/);
+    assert.equal(await run('saveTrackerFields({}, {}, { paid: true })'), false);
+    assert.deepEqual(writes, []);
+});
+
+test('settings transactions protect changed fields and leave unrelated months alone', async () => {
+    const { run, server, writes } = setupTracker();
+    const save = "saveTrackerFields({}, previous, { defaultBudget: 12, monthOverrides: { '2026-10': 0 } }, 'settings')";
+    run("trackerReady = true; const previous = { defaultBudget: 10, monthOverrides: { '2026-10': 50 } }");
+    server.settings.monthOverrides['2026-10'] = 100;
+    assert.equal(await run(save), false);
+    server.settings.monthOverrides['2026-10'] = 50;
+    server.settings.defaultBudget = 11;
+    assert.equal(await run(save), false);
+    server.settings.defaultBudget = 10;
+    server.settings.monthOverrides['2026-11'] = 99;
+    assert.equal(await run(save), true);
+    run('viewerMode = true');
+    assert.equal(await run(save), false);
+    assert.equal(writes.length, 1);
+    assert.deepEqual(Object.keys(writes[0].settings.monthOverrides), ['2026-10']);
+});
+
 // This integration test only targets a loopback emulator with a demo project.
 test('Firestore enforces owner, viewer, uninvited and revoked access', {
     skip: process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:18769'
@@ -53,6 +112,25 @@ test('Firestore enforces owner, viewer, uninvited and revoked access', {
     const fields = { viewer: { booleanValue: true } };
     await access('owner', 'PATCH', config, { ownerUid: { stringValue: 'admin' } });
     await access(owner, 'PATCH', invite, fields);
+    // Neither the expense admin nor invitations grant access to another journal.
+    for (const entry of ['trades', 'capital']) {
+        const doc = 'users/admin/journal/' + entry;
+        await access(owner, 'PATCH', doc, {});
+        await access(owner, 'PATCH', doc, { sample: { integerValue: '1' } });
+        await access(owner, 'GET', doc);
+        await access(owner, 'DELETE', doc, undefined, 403);
+        for (const token of [viewer, identity('outside'), identity('admin', 'password'), identity('admin', 'google.com', false), null]) {
+            await access(token, 'GET', doc, undefined, 403);
+            await access(token, 'PATCH', doc, {}, 403);
+        }
+        const privateDoc = 'users/viewer/journal/' + entry;
+        await access(viewer, 'PATCH', privateDoc, {});
+        await access(viewer, 'GET', privateDoc);
+        await access(owner, 'GET', privateDoc, undefined, 403);
+        await access(owner, 'PATCH', privateDoc, {}, 403);
+    }
+    await access(owner, 'GET', 'users/admin/journal', undefined, 403);
+    await access(owner, 'PATCH', 'users/admin/journal/other', {}, 403);
     await access(owner, 'PATCH', summary, {});
     await access(viewer, 'GET', summary);
     await access(viewer, 'GET', invite);
@@ -77,6 +155,8 @@ test('Firestore enforces owner, viewer, uninvited and revoked access', {
         await access(token, 'GET', summary, undefined, 403);
     }
     await access(owner, 'DELETE', invite);
+    await access(viewer, 'GET', 'users/viewer/journal/trades');
+    await access(viewer, 'GET', 'users/admin/journal/trades', undefined, 403);
     await access(viewer, 'GET', 'users/admin/purchases/sample', undefined, 403);
     await access(viewer, 'GET', summary, undefined, 403);
 });

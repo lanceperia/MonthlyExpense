@@ -67,8 +67,22 @@ function userDoc(collection) {
     return trackerDocument().collection(collection);
 }
 
+let trackerReady = false;
+
 async function loadData() {
-    await Promise.all([loadCategories(), loadBanks(), loadSettings(), loadPurchases(), loadRecurring(), loadRecurringLog(), loadBankMonthly(), loadLoans(), loadLoanPayments()]);
+    trackerReady = false;
+    const [needsCategories, needsBanks] = await Promise.all([loadCategories(), loadBanks(), loadSettings(), loadPurchases(), loadRecurring(), loadRecurringLog(), loadBankMonthly(), loadLoans(), loadLoanPayments()]);
+    // Don't seed defaults if any collection failed to load.
+    if (!viewerMode && (needsCategories || needsBanks)) {
+        const batch = db.batch();
+        if (needsCategories) {
+            for (const name of DEFAULT_CATEGORIES) batch.set(userDoc('categories').doc(), { name });
+        }
+        if (needsBanks) {
+            for (const bank of DEFAULT_BANKS) batch.set(userDoc('banks').doc(), bank);
+        }
+        await batch.commit();
+    }
     updateRecurringTabVisibility();
     updateLoansTabVisibility();
     if (!viewerMode && settings.recurringEnabled) {
@@ -77,6 +91,7 @@ async function loadData() {
     // Check if all banks are paid for current month — if so, advance to next month
     autoAdvanceIfAllPaid();
     renderMonthly();
+    trackerReady = true;
 }
 
 function autoAdvanceIfAllPaid() {
@@ -99,11 +114,8 @@ function autoAdvanceIfAllPaid() {
 }
 
 async function loadCategories() {
-    const snap = await userDoc('categories').orderBy('name').get();
+    const snap = await userDoc('categories').orderBy('name').get({ source: 'server' });
     if (snap.empty && !viewerMode) {
-        for (const cat of DEFAULT_CATEGORIES) {
-            await userDoc('categories').add({ name: cat });
-        }
         categories = [...DEFAULT_CATEGORIES];
     } else {
         categories = snap.docs.map(d => d.data().name);
@@ -114,44 +126,43 @@ async function loadCategories() {
         if (b === 'Others') return -1;
         return a.localeCompare(b);
     });
+    return snap.empty;
 }
 
 async function loadBanks() {
-    const snap = await userDoc('banks').orderBy('name').get();
+    const snap = await userDoc('banks').orderBy('name').get({ source: 'server' });
     if (snap.empty && !viewerMode) {
-        for (const bank of DEFAULT_BANKS) {
-            await userDoc('banks').add(bank);
-        }
         banks = [...DEFAULT_BANKS];
     } else {
         banks = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     }
+    return snap.empty;
 }
 
+let savedSettings = {};
 async function loadSettings() {
-    const doc = await trackerDocument().get();
-    if (doc.exists && doc.data().settings) {
-        settings = doc.data().settings;
-    }
+    const doc = await trackerDocument().get({ source: 'server' });
+    savedSettings = doc.data()?.settings || {};
+    settings = { defaultBudget: 0, monthOverrides: {}, ...savedSettings };
 }
 
 async function loadPurchases() {
-    const snap = await userDoc('purchases').get();
+    const snap = await userDoc('purchases').get({ source: 'server' });
     purchases = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 async function loadRecurring() {
-    const snap = await userDoc('recurring').get();
+    const snap = await userDoc('recurring').get({ source: 'server' });
     recurringTemplates = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 async function loadRecurringLog() {
-    const snap = await userDoc('recurringLog').get();
+    const snap = await userDoc('recurringLog').get({ source: 'server' });
     recurringLog = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 async function loadBankMonthly() {
-    const snap = await userDoc('bankMonthly').get();
+    const snap = await userDoc('bankMonthly').get({ source: 'server' });
     bankMonthlyData = {};
     snap.docs.forEach(d => { bankMonthlyData[d.id] = d.data(); });
 }
@@ -160,11 +171,34 @@ function getBankMonthlyKey(bankName, month, year) {
     return `${bankName}-${year}-${String(month).padStart(2, '0')}`;
 }
 
-async function saveBankMonthlyField(bankName, month, year, field, value) {
-    const key = getBankMonthlyKey(bankName, month, year);
-    if (!bankMonthlyData[key]) bankMonthlyData[key] = {};
-    bankMonthlyData[key][field] = value;
-    await userDoc('bankMonthly').doc(key).set(bankMonthlyData[key], { merge: true });
+// Compare only the fields being edited and preserve all other server fields.
+async function saveTrackerFields(ref, previous, changes, section = null) {
+    if (!trackerReady || viewerMode || currentUser?.uid !== auth.currentUser?.uid) return false;
+    const conflict = new Error('Record changed');
+    try {
+        await db.runTransaction(async tx => {
+            const snap = await tx.get(ref);
+            const record = snap.data() || {};
+            const latest = section ? record[section] || {} : record;
+            for (const key of Object.keys(changes)) {
+                if (key === 'monthOverrides') {
+                    for (const month of Object.keys(changes[key])) {
+                        if (latest[key]?.[month] !== previous[key]?.[month]) throw conflict;
+                    }
+                } else if (latest[key] !== previous[key]) {
+                    throw conflict;
+                }
+            }
+            tx.set(ref, section ? { [section]: changes } : changes, { merge: true });
+        });
+        return true;
+    } catch (error) {
+        console.error(error);
+        alert(error === conflict
+            ? 'Not saved. This record changed elsewhere. Reload the tracker before editing it again.'
+            : 'Save failed. Check your connection and access, then retry.');
+        return false;
+    }
 }
 
 let bsSortColumn = 'bank';
@@ -300,10 +334,10 @@ async function saveSoaAmount() {
     const amount = val ? parseFloat(val) : null;
     const paid = document.getElementById('soa-paid-input').checked;
     const key = getBankMonthlyKey(bankName, currentMonth, currentYear);
-    if (!bankMonthlyData[key]) bankMonthlyData[key] = {};
-    bankMonthlyData[key].soaAmount = amount;
-    bankMonthlyData[key].paid = paid;
-    await userDoc('bankMonthly').doc(key).set(bankMonthlyData[key], { merge: true });
+    const changes = { soaAmount: amount, paid };
+    const previous = bankMonthlyData[key] || {};
+    if (!await saveTrackerFields(userDoc('bankMonthly').doc(key), previous, changes)) return;
+    bankMonthlyData[key] = { ...previous, ...changes };
     closeModal('modal-soa');
     renderMonthly();
 }
@@ -1020,17 +1054,21 @@ async function saveSettings() {
     const monthKey = `${currentYear}-${currentMonth}`;
     const overrideVal = document.getElementById('settings-month-override').value;
 
-    settings.defaultBudget = defaultBudget;
-    settings.recurringEnabled = recurringEnabled;
-    settings.loansEnabled = document.getElementById('settings-loans-enabled').checked;
-    if (!settings.monthOverrides) settings.monthOverrides = {};
+    const changes = {
+        defaultBudget, recurringEnabled,
+        loansEnabled: document.getElementById('settings-loans-enabled').checked
+    };
+    const overrides = { ...settings.monthOverrides };
     if (overrideVal !== '') {
-        settings.monthOverrides[monthKey] = parseFloat(overrideVal);
-    } else {
-        delete settings.monthOverrides[monthKey];
+        overrides[monthKey] = parseFloat(overrideVal);
+        changes.monthOverrides = { [monthKey]: overrides[monthKey] };
+    } else if (monthKey in overrides) {
+        delete overrides[monthKey];
+        changes.monthOverrides = { [monthKey]: firebase.firestore.FieldValue.delete() };
     }
-
-    await db.collection('users').doc(currentUser.uid).set({ settings }, { merge: true });
+    if (!await saveTrackerFields(trackerDocument(), savedSettings, changes, 'settings')) return;
+    settings = { ...settings, ...changes, monthOverrides: overrides };
+    savedSettings = settings;
     closeModal('modal-settings');
     updateRecurringTabVisibility();
     updateLoansTabVisibility();
@@ -1053,7 +1091,7 @@ async function addCategory() {
 }
 
 async function removeCategory(name) {
-    const snap = await userDoc('categories').where('name', '==', name).get();
+    const snap = await userDoc('categories').where('name', '==', name).get({ source: 'server' });
     snap.forEach(doc => doc.ref.delete());
     categories = categories.filter(c => c !== name);
     openSettings('categories');
@@ -1074,7 +1112,7 @@ async function addBank() {
 }
 
 async function removeBank(name) {
-    const snap = await userDoc('banks').where('name', '==', name).get();
+    const snap = await userDoc('banks').where('name', '==', name).get({ source: 'server' });
     snap.forEach(doc => doc.ref.delete());
     banks = banks.filter(b => (typeof b === 'object' ? b.name : b) !== name);
     openSettings('banks');
@@ -1290,12 +1328,12 @@ function generateColors(count) {
 // ─── Loans ───────────────────────────────────────────────────────────────────
 
 async function loadLoans() {
-    const snap = await userDoc('loans').get();
+    const snap = await userDoc('loans').get({ source: 'server' });
     loans = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 }
 
 async function loadLoanPayments() {
-    const snap = await userDoc('loanPayments').get();
+    const snap = await userDoc('loanPayments').get({ source: 'server' });
     loanPayments = {};
     snap.docs.forEach(d => { loanPayments[d.id] = d.data(); });
 }
@@ -1403,8 +1441,10 @@ function goToLoanToday() {
 async function toggleLoanPaid(loanId) {
     const key = getLoanPaymentKey(loanId, loanMonth, loanYear);
     const current = loanPayments[key]?.paid || false;
-    loanPayments[key] = { paid: !current };
-    await userDoc('loanPayments').doc(key).set({ paid: !current });
+    const previous = loanPayments[key] || {};
+    const changes = { paid: !current };
+    if (!await saveTrackerFields(userDoc('loanPayments').doc(key), previous, changes)) return;
+    loanPayments[key] = { ...previous, ...changes };
     renderLoans();
 }
 

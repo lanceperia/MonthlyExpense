@@ -15,12 +15,14 @@ A personal expense tracking web app built with vanilla JavaScript and Firebase. 
 ## Setup
 
 1. In Firebase Console, open the project configured in `app.js`. Under **Authentication → Users**, find the Google email you use for this tracker and copy its **User UID**. Use the account that owns the existing expenses.
-2. Review **Firestore Database → Rules**. The included `firestore.rules` covers the expense tracker. If this database serves other apps, merge their collection-specific rules and remove overlapping grants on tracker paths. Firebase combines matching allow rules. A broad existing grant can override invite restrictions.
+2. Review **Firestore Database → Rules**. The included `firestore.rules` is shared with TradingJournal in `tradingjournal-42927`. Keep the dedicated journal rule when publishing changes. Never add `journal` to `trackerCollection()`, since that would expose trades and capital to expense viewers. Each verified Google account can access only its own journal. If this database serves other apps, merge their collection-specific rules and remove overlapping grants on tracker paths. Firebase combines matching allow rules. A broad existing grant can override invite restrictions.
 3. Publish the reviewed rules from the Rules tab. The tracker rules protect the admin configuration from client writes. Then use **Firestore Database → Data** to create collection `expenseSharing`, document `config`, and string field `ownerUid` with your UID. Check an existing config before editing it.
 4. Serve the updated static files through your existing host and open the tracker with your Google account. Your existing records are loaded from their original location.
 5. Open **Settings → Features → Share tracker**. Enter the viewer’s Google email, select **Grant access**, and send them the regular hosted tracker link. **Revoke** removes the viewer’s access.
 
 Invited viewers use the same Monthly, Summary, Recurring and Loans views as the admin, including household commitments, overspending, recorded purchases, statements and saved archives. Refreshing loads the latest records. Only the admin can change records, settings and invitations or generate recurring purchases.
+
+The tracker requires a successful server load before creating defaults or generating recurring purchases. Settings, bank statements, and loan payment changes are checked against the latest saved fields. If a conflict occurs, reload before editing again.
 
 ## Usage
 

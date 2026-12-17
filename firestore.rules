@@ -32,6 +32,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if invited(uid);
       allow read, write: if owner(uid);
+      // TradingJournal is private to each Google account, independent of expense invitations.
+      match /journal/{entry} {
+        allow get, create, update: if googleUser() && request.auth.uid == uid
+          && entry in ['trades', 'capital'];
+      }
       match /{collection}/{doc} {
         function trackerCollection() {
           return collection in ['categories','banks','purchases','bankMonthly','recurring','recurringLog','loans','loanPayments','annualReports'];
