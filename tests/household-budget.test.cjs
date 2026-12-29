@@ -90,7 +90,7 @@ test('December releases in December while January remains fully allocated', () =
     assert.equal(run('getHouseholdForMonth(0, 2027)[0].commitment'), 2000);
 });
 
-test('Total spent includes household allocations and excludes repayments', () => {
+test('Total spent includes household allocations and excludes positive repayments', () => {
     const { run, elements, advance } = setup([
         grocery(7200),
         { date: '2026-11-02', bank: 'Cash', category: 'PLDT', amount: 1400 },
@@ -104,6 +104,32 @@ test('Total spent includes household allocations and excludes repayments', () =>
     run('renderMonthly()');
     assert.equal(elements.get('spent-amount').textContent, '₱16,100.00');
     assert.equal(elements.get('remaining-amount').textContent, '₱33,900.00');
+});
+
+test('saving a negative Payment increases Remaining in its SOA billing month', async () => {
+    const { run, elements } = setup([], '2026-12-14T23:59:59');
+    run(`
+        userDoc = () => ({ add: async () => ({ id: 'test-payment' }) });
+        currentMonth = 0; currentYear = 2027;
+        renderMonthly();
+    `);
+    assert.equal(elements.get('spent-amount').textContent, '₱23,000.00');
+    assert.equal(elements.get('remaining-amount').textContent, '₱27,000.00');
+
+    await run(`
+        document.getElementById('purchase-id').value = '';
+        document.getElementById('purchase-bank').value = 'BPI';
+        document.getElementById('purchase-category').value = 'Payment';
+        document.getElementById('purchase-date').value = '2026-12-15';
+        document.getElementById('purchase-amount').value = '-1200.50';
+        savePurchase({ preventDefault() {} });
+    `);
+    assert.equal(elements.get('spent-amount').textContent, '₱21,799.50');
+    assert.equal(elements.get('remaining-amount').textContent, '₱28,200.50');
+    assert.equal(run('getPurchasesForYear(2027).length'), 0);
+
+    run('currentMonth = 11; currentYear = 2026; renderMonthly()');
+    assert.equal(elements.get('remaining-amount').textContent, '₱27,000.00');
 });
 
 test('an open view refreshes at release and monthly navigation replaces its timer', () => {

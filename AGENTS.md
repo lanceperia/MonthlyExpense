@@ -39,12 +39,13 @@ Keep actual expenses, reserved money, and card repayments distinct.
   Their Paid/Unpaid household status is based on recorded purchases, independently
   of the bank statement's paid flag.
 - `getMonthlyCommitment()` combines non-household expenses with household
-  commitments and excludes `Payment` repayments.
+  commitments. Negative `Payment` amounts reduce commitments in their SOA billing
+  month. Nonnegative `Payment` amounts have no effect on commitments.
 - Main **Remaining** equals the selected budget minus total commitments.
   Negative values display as **Overspent**.
 - The monthly **Total spent** figure equals total commitments, including
-  unused household reservations and excluding `Payment`. It must reconcile with
-  Remaining/Overspent. Reports continue to show actual purchases only.
+  unused household reservations and negative `Payment` credits. It must reconcile
+  with Remaining/Overspent. Reports continue to show actual purchases only.
 - The user explicitly wants household allocations included in **Total spent**.
   Do not split the monthly panel into Actual spent and Reserved figures or rename
   the combined total Spent + reserved. Show Total budget, Total spent, and

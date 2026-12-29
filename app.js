@@ -469,9 +469,10 @@ function getHouseholdForMonth(month, year, today = new Date()) {
 
 
 function getMonthlyCommitment(otherPurchases, household) {
-    // Card repayments are transfers, not a second expense.
-    return otherPurchases.filter(p => p.category !== 'Payment').reduce((sum, p) => sum + Number(p.amount), 0)
-        + household.reduce((sum, item) => sum + item.commitment, 0);
+    const purchaseTotal = otherPurchases
+        .filter(p => p.category !== 'Payment' || Number(p.amount) < 0)
+        .reduce((sum, p) => sum + Number(p.amount), 0);
+    return purchaseTotal + household.reduce((sum, item) => sum + item.commitment, 0);
 }
 
 function householdActions(item) {
